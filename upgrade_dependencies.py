@@ -56,7 +56,7 @@ root_logger = logging.getLogger("konzerte_bot.upgrade")
 
 
 def run(cmd: list[str], **kwargs) -> subprocess.CompletedProcess:
-    root_logger.info(f"+ {shlex.join(cmd)}")
+    root_logger.debug(f"+ {shlex.join(cmd)}")
     return subprocess.run(cmd, capture_output=True, text=True, **kwargs)
 
 

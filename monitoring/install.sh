@@ -26,7 +26,15 @@
 set -euo pipefail
 
 # ── Paths ──────────────────────────────────────────────────────────────────
-MONITORING_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# Resolve this script's directory. ``BASH_SOURCE`` is preferred (it stays
+# correct even when the script is sourced) but is only set under bash, so fall
+# back to ``$0`` when it is absent.
+if [ -n "${BASH_SOURCE:-}" ]; then
+    SCRIPT_PATH="${BASH_SOURCE[0]}"
+else
+    SCRIPT_PATH="$0"
+fi
+MONITORING_DIR="$(cd "$(dirname "$SCRIPT_PATH")" && pwd)"
 APP_DIR="$(dirname "$MONITORING_DIR")"
 VENV_DIR="$APP_DIR/.venv"
 SERVICE_USER="konzertebot"
@@ -34,6 +42,11 @@ SERVICE_USER="konzertebot"
 say()  { printf '\n\033[1;32m==> %s\033[0m\n' "$*"; }
 warn() { printf '\n\033[1;33mWARNING: %s\033[0m\n' "$*"; }
 die()  { printf '\n\033[1;31mERROR: %s\033[0m\n' "$*" >&2; exit 1; }
+
+# Sanity check: the config files must sit next to this script. If this fails,
+# the script was run from the wrong directory or via stdin; use the full path.
+[[ -f "$MONITORING_DIR/prometheus/prometheus.yml" ]] || die \
+    "Could not locate the monitoring config files (looked in '$MONITORING_DIR'). Run it by its full path: sudo bash /opt/konzerte_bot/monitoring/install.sh"
 
 if [[ $EUID -ne 0 ]]; then
     die "This script must be run as root. Try: sudo bash $MONITORING_DIR/install.sh"
