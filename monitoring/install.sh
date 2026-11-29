@@ -108,16 +108,16 @@ install -d -m 0755 /var/lib/node_exporter/textfile_collector
 # ── Loki ────────────────────────────────────────────────────────────────────
 say "Configuring Loki"
 install -m 0644 "$MONITORING_DIR/loki/loki-config.yml" /etc/loki/config.yml
-# The Grafana ``loki`` package does not always create its system user (and
-# Debian's unrelated ``loki`` package never does). Create the user if missing,
-# and fall back to root ownership if that is not possible.
+# The Grafana ``loki`` package does not always create its ``loki`` system user
+# (and Debian's unrelated ``loki`` package never does). Create the user if it is
+# missing; the data directory is created regardless and only chowned to ``loki``
+# when the user exists, so ownership details can never abort the install.
 if ! id loki >/dev/null 2>&1; then
     useradd --system --no-create-home --shell /usr/sbin/nologin loki 2>/dev/null || true
 fi
+install -d -m 0755 /var/lib/loki
 if id loki >/dev/null 2>&1; then
-    install -d -o loki -g loki -m 0755 /var/lib/loki
-else
-    install -d -m 0755 /var/lib/loki
+    chown -R loki /var/lib/loki
 fi
 
 # ── Alloy (journal → Loki) ──────────────────────────────────────────────────
