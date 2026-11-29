@@ -1,0 +1,6 @@
+[Unit]
+Description=Konzerte Bot heartbeat check (Telegram getMe + service state)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/konzerte_bot-heartbeat

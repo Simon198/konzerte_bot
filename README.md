@@ -267,6 +267,24 @@ sudo journalctl -u konzerte_bot -f            # follow bot logs
 tail -f /var/log/konzerte_bot/application.log
 ```
 
+## Monitoring & telemetry
+
+The bot ships a self-hosted observability stack (Prometheus, Grafana, Loki and
+Alloy, all native systemd services) that answers two questions: *is the bot
+running?* (systemd state + a Telegram `getMe` heartbeat) and *how do the results
+look?* (application metrics from a read-only exporter + a pre-built Grafana
+dashboard). See [`monitoring/README.md`](monitoring/README.md).
+
+To install it on the bot's host:
+
+```bash
+sudo bash /opt/konzerte_bot/monitoring/install.sh
+```
+
+The scheduled jobs record every run in a `job_runs` table (migration
+`c3d4e5f6a7b8`), which the dashboard uses for per-job success/duration without
+parsing logs.
+
 ## Privacy & legal
 
 The bot handles personal data and ships a full **German GDPR privacy policy**

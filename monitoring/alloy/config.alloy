@@ -1,0 +1,41 @@
+// Grafana Alloy — ships the Konzerte Bot's systemd journal logs to Loki.
+// Promtail is end-of-life (March 2026), so Alloy is the supported collector.
+//
+// The `alloy` system user must be able to read the journal; the installer adds
+// it to the `systemd-journal` group.
+
+logging {
+  level = "info"
+}
+
+loki.source.journal "konzerte_bot" {
+  max_age       = "24h"
+  relabel_rules = discovery.relabel.konzerte_bot.rules
+  labels        = { job = "journal" }
+  forward_to    = [loki.write.default.receiver]
+}
+
+discovery.relabel "konzerte_bot" {
+  targets = []
+
+  rule {
+    source_labels = ["__journal__systemd_unit"]
+    target_label  = "unit"
+  }
+
+  rule {
+    source_labels = ["__journal__hostname"]
+    target_label  = "host"
+  }
+
+  rule {
+    source_labels = ["__journal__syslog_identifier"]
+    target_label  = "service"
+  }
+}
+
+loki.write "default" {
+  endpoint {
+    url = "http://localhost:3100/loki/api/v1/push"
+  }
+}

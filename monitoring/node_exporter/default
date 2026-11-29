@@ -1,0 +1,7 @@
+# Command-line arguments for the Debian prometheus-node-exporter package.
+# The package's systemd unit reads this file and passes $ARGS to the daemon.
+#
+# --collector.systemd           expose unit states, restart counts and timer info
+# --collector.textfile.directory read the heartbeat .prom files written by
+#                               konzerte_bot-heartbeat.sh
+ARGS="--collector.systemd --collector.textfile.directory=/var/lib/node_exporter/textfile_collector"

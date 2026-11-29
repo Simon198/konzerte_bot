@@ -1,0 +1,157 @@
+#!/usr/bin/env bash
+#
+# konzerte_bot — monitoring stack setup (Prometheus + Grafana + Loki + Alloy)
+#
+# Installs and configures a self-hosted observability stack on this systemd
+# host, next to the bot's existing native services:
+#
+#   * prometheus             — metrics store + scraper (port 9090)
+#   * prometheus-node-exporter — host + systemd metrics (port 9100)
+#   * konzerte_bot_exporter  — bot metrics from the SQLite DB (port 9101)
+#   * grafana                — dashboards (port 3000)
+#   * loki                   — log store (port 3100)
+#   * alloy                  — ships the journal logs to Loki (replaces promtail)
+#   * konzerte_bot-heartbeat — Telegram getMe check, every minute
+#
+# Run as root on the same host that runs the bot:
+#
+#     sudo bash /opt/konzerte_bot/monitoring/install.sh
+#
+# Prerequisites: the bot must already be deployed (setup.sh), so that
+# /opt/konzerte_bot/.venv and /var/lib/konzerte_bot exist. Apply the app's
+# migrations afterwards so the ``job_runs`` table exists:
+#
+#     sudo -E bash /opt/konzerte_bot/setup/deploy.sh   # or: alembic upgrade head
+
+set -euo pipefail
+
+# ── Paths ──────────────────────────────────────────────────────────────────
+MONITORING_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+APP_DIR="$(dirname "$MONITORING_DIR")"
+VENV_DIR="$APP_DIR/.venv"
+SERVICE_USER="konzertebot"
+
+say()  { printf '\n\033[1;32m==> %s\033[0m\n' "$*"; }
+warn() { printf '\n\033[1;33mWARNING: %s\033[0m\n' "$*"; }
+die()  { printf '\n\033[1;31mERROR: %s\033[0m\n' "$*" >&2; exit 1; }
+
+if [[ $EUID -ne 0 ]]; then
+    die "This script must be run as root. Try: sudo bash $MONITORING_DIR/install.sh"
+fi
+command -v systemctl >/dev/null 2>&1 || die "systemctl not found; requires a systemd-based distribution."
+command -v apt-get >/dev/null 2>&1 || die "apt-get not found; this script supports Debian/Ubuntu only."
+
+[[ -d "$APP_DIR/.git" ]] || die "No git repository at $APP_DIR. Deploy the bot first (setup/setup.sh)."
+[[ -x "$VENV_DIR/bin/python" ]] || warn "$VENV_DIR/bin/python not found — the exporter service will fail until the bot is set up."
+
+# ── Install prerequisites ──────────────────────────────────────────────────
+say "Installing prerequisite packages"
+export DEBIAN_FRONTEND=noninteractive
+apt-get update
+apt-get install -y apt-transport-https software-properties-common wget curl gpg
+
+# ── Grafana apt repository (grafana, loki, alloy) ───────────────────────────
+say "Adding the Grafana apt repository"
+install -d -m 0755 /etc/apt/keyrings
+if [[ ! -f /etc/apt/keyrings/grafana.gpg ]]; then
+    wget -q -O- https://apt.grafana.com/gpg.key \
+        | gpg --dearmor -o /etc/apt/keyrings/grafana.gpg
+fi
+if [[ ! -f /etc/apt/sources.list.d/grafana.list ]]; then
+    echo "deb [signed-by=/etc/apt/keyrings/grafana.gpg] https://apt.grafana.com stable main" \
+        > /etc/apt/sources.list.d/grafana.list
+fi
+apt-get update
+
+# ── Install the daemons ─────────────────────────────────────────────────────
+say "Installing the monitoring daemons"
+apt-get install -y \
+    prometheus \
+    prometheus-node-exporter \
+    grafana \
+    loki \
+    alloy
+
+# ── Prometheus ──────────────────────────────────────────────────────────────
+say "Configuring Prometheus"
+install -m 0644 "$MONITORING_DIR/prometheus/prometheus.yml" /etc/prometheus/prometheus.yml
+
+# ── node_exporter (systemd + textfile collectors) ───────────────────────────
+say "Configuring node_exporter"
+install -m 0644 "$MONITORING_DIR/node_exporter/default" /etc/default/prometheus-node-exporter
+install -d -m 0755 /var/lib/node_exporter/textfile_collector
+
+# ── Loki ────────────────────────────────────────────────────────────────────
+say "Configuring Loki"
+install -m 0644 "$MONITORING_DIR/loki/loki-config.yml" /etc/loki/config.yml
+install -d -o loki -g loki -m 0755 /var/lib/loki
+
+# ── Alloy (journal → Loki) ──────────────────────────────────────────────────
+say "Configuring Alloy"
+install -m 0644 "$MONITORING_DIR/alloy/config.alloy" /etc/alloy/config.alloy
+# Alloy runs as its own user and needs read access to the systemd journal.
+if id alloy >/dev/null 2>&1; then
+    usermod -a -G systemd-journal alloy
+fi
+
+# ── Grafana ─────────────────────────────────────────────────────────────────
+say "Configuring Grafana (datasources + dashboard)"
+install -d -m 0755 /etc/grafana/provisioning/datasources
+install -d -m 0755 /etc/grafana/provisioning/dashboards
+install -m 0644 \
+    "$MONITORING_DIR/grafana/provisioning/datasources/datasources.yml" \
+    /etc/grafana/provisioning/datasources/datasources.yml
+install -m 0644 \
+    "$MONITORING_DIR/grafana/provisioning/dashboards/dashboards.yml" \
+    /etc/grafana/provisioning/dashboards/dashboards.yml
+install -d -o grafana -g grafana -m 0755 /var/lib/grafana/dashboards
+install -m 0644 \
+    "$MONITORING_DIR/grafana/dashboards/konzerte_bot.json" \
+    /var/lib/grafana/dashboards/konzerte_bot.json
+chown grafana:grafana /var/lib/grafana/dashboards/konzerte_bot.json
+
+# ── Bot metrics exporter (systemd service) ──────────────────────────────────
+say "Installing the bot metrics exporter service"
+install -m 0644 \
+    "$MONITORING_DIR/exporter/konzerte_bot_exporter.service" \
+    /etc/systemd/system/konzerte_bot_exporter.service
+
+# ── Heartbeat (Telegram getMe check, every minute) ──────────────────────────
+say "Installing the heartbeat check"
+install -m 0755 "$MONITORING_DIR/heartbeat/konzerte_bot-heartbeat.sh" \
+    /usr/local/bin/konzerte_bot-heartbeat
+install -m 0644 "$MONITORING_DIR/heartbeat/konzerte_bot-heartbeat.service" \
+    /etc/systemd/system/konzerte_bot-heartbeat.service
+install -m 0644 "$MONITORING_DIR/heartbeat/konzerte_bot-heartbeat.timer" \
+    /etc/systemd/system/konzerte_bot-heartbeat.timer
+
+# ── Enable & start ──────────────────────────────────────────────────────────
+say "Enabling and starting the monitoring services"
+systemctl daemon-reload
+systemctl enable --now prometheus.service
+systemctl enable --now prometheus-node-exporter.service
+systemctl enable --now grafana-server.service
+systemctl enable --now loki.service
+systemctl enable --now alloy.service
+systemctl enable --now konzerte_bot_exporter.service
+systemctl enable --now konzerte_bot-heartbeat.timer
+
+say "Monitoring stack installed"
+cat <<'MSG'
+
+Dashboards:  http://<host>:3000   (default login admin/admin — change it)
+Prometheus:  http://<host>:9090
+Exporter:    http://127.0.0.1:9101/metrics
+Loki:        http://<host>:3100
+
+Next steps:
+  * Change the Grafana admin password:  grafana-cli admin reset-admin-password <new>
+  * Apply the app migration so the job_runs table exists (run deploy.sh, or:
+        sudo -E bash /opt/konzerte_bot/setup/deploy.sh
+    The exporter serves the other metrics even before the table exists.
+  * Open Grafana → Dashboards → "Konzerte Bot".
+
+Quick health checks:
+  systemctl status prometheus grafana-server loki alloy konzerte_bot_exporter
+  curl -s http://127.0.0.1:9101/metrics | head -40
+MSG

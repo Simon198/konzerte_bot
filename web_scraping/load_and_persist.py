@@ -347,12 +347,14 @@ def _inform_users_of_new_events(
         )
 
 
-def load_and_persist_events():  # pragma: no cover - orchestration + DB + Telegram I/O
+def load_and_persist_events() -> bool:  # pragma: no cover - orchestration + DB + Telegram I/O
     try:
         new_events = _load_and_persist_new_events()
         _delete_orphaned_bands()
         _fill_missing_band_information()
         _fill_missing_sticker_file_ids()
         _inform_users_of_new_events(new_events)
+        return True
     except:
         logger.exception("An error occurred while loading the events")
+        return False

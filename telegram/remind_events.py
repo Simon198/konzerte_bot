@@ -52,15 +52,17 @@ def _remind_events_in_a_week(user: User):  # pragma: no cover - DB + Telegram I/
         )
 
 
-def remind_events():  # pragma: no cover - orchestration + DB + Telegram I/O
+def remind_events() -> bool:  # pragma: no cover - orchestration + DB + Telegram I/O
     try:
         logger.info("Start reminding events")
         for user in session.scalars(select(User)):
             _remind_events_today(user)
             _remind_events_in_a_week(user)
         logger.info("Reminding events successfully completed")
+        return True
     except:
         logger.exception("Reminding events failed")
+        return False
 
 
 if __name__ == "__main__":  # pragma: no cover

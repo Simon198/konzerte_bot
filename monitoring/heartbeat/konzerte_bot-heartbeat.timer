@@ -1,0 +1,9 @@
+[Unit]
+Description=Run the Konzerte Bot heartbeat every minute
+
+[Timer]
+OnCalendar=minutely
+Persistent=true
+
+[Install]
+WantedBy=timers.target

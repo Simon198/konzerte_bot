@@ -1,0 +1,14 @@
+# Grafana dashboard provisioning — auto-loads JSON files from the given path.
+apiVersion: 1
+
+providers:
+  - name: konzerte_bot
+    orgId: 1
+    folder: ''
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    allowUiUpdates: true
+    options:
+      path: /var/lib/grafana/dashboards
+      foldersFromFilesStructure: false
