@@ -48,18 +48,22 @@ command -v apt-get >/dev/null 2>&1 || die "apt-get not found; this script suppor
 say "Installing prerequisite packages"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update
-apt-get install -y apt-transport-https software-properties-common wget curl gpg
+# ``curl`` is used by the heartbeat check (konzerte_bot-heartbeat.sh).
+apt-get install -y apt-transport-https wget curl gnupg
 
 # ── Grafana apt repository (grafana, loki, alloy) ───────────────────────────
 say "Adding the Grafana apt repository"
 install -d -m 0755 /etc/apt/keyrings
-if [[ ! -f /etc/apt/keyrings/grafana.gpg ]]; then
-    wget -q -O- https://apt.grafana.com/gpg.key \
-        | gpg --dearmor -o /etc/apt/keyrings/grafana.gpg
-fi
-if [[ ! -f /etc/apt/sources.list.d/grafana.list ]]; then
-    echo "deb [signed-by=/etc/apt/keyrings/grafana.gpg] https://apt.grafana.com stable main" \
-        > /etc/apt/sources.list.d/grafana.list
+# Grafana now serves its repository signing key as an armored ``.asc`` file
+# (``gpg-full.key``); apt's ``signed-by`` reads it directly, no ``gpg --dearmor``.
+wget -q -O /etc/apt/keyrings/grafana.asc https://apt.grafana.com/gpg-full.key
+chmod 0644 /etc/apt/keyrings/grafana.asc
+# Only the stable repository is added (beta/nightly are not for a production
+# bot). The guard keeps re-runs idempotent.
+SOURCES_LIST="/etc/apt/sources.list.d/grafana.list"
+if [[ ! -f "$SOURCES_LIST" ]] || ! grep -Fq "https://apt.grafana.com stable main" "$SOURCES_LIST"; then
+    echo "deb [signed-by=/etc/apt/keyrings/grafana.asc] https://apt.grafana.com stable main" \
+        >> "$SOURCES_LIST"
 fi
 apt-get update
 
