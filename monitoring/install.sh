@@ -76,6 +76,13 @@ apt-get install -y \
     loki \
     alloy
 
+# Debian ships unrelated packages named ``loki`` (an MCMC tool); make sure the
+# Grafana ones actually landed, otherwise the service units below will be missing.
+for bin in loki alloy; do
+    command -v "$bin" >/dev/null 2>&1 \
+        || warn "'$bin' binary not found — the Grafana package may not have installed (package name conflict)."
+done
+
 # ── Prometheus ──────────────────────────────────────────────────────────────
 say "Configuring Prometheus"
 install -m 0644 "$MONITORING_DIR/prometheus/prometheus.yml" /etc/prometheus/prometheus.yml
@@ -88,7 +95,17 @@ install -d -m 0755 /var/lib/node_exporter/textfile_collector
 # ── Loki ────────────────────────────────────────────────────────────────────
 say "Configuring Loki"
 install -m 0644 "$MONITORING_DIR/loki/loki-config.yml" /etc/loki/config.yml
-install -d -o loki -g loki -m 0755 /var/lib/loki
+# The Grafana ``loki`` package does not always create its system user (and
+# Debian's unrelated ``loki`` package never does). Create the user if missing,
+# and fall back to root ownership if that is not possible.
+if ! id loki >/dev/null 2>&1; then
+    useradd --system --no-create-home --shell /usr/sbin/nologin loki 2>/dev/null || true
+fi
+if id loki >/dev/null 2>&1; then
+    install -d -o loki -g loki -m 0755 /var/lib/loki
+else
+    install -d -m 0755 /var/lib/loki
+fi
 
 # ── Alloy (journal → Loki) ──────────────────────────────────────────────────
 say "Configuring Alloy"
