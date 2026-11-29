@@ -162,13 +162,18 @@ install -m 0644 "$MONITORING_DIR/heartbeat/konzerte_bot-heartbeat.timer" \
 # ── Enable & start ──────────────────────────────────────────────────────────
 say "Enabling and starting the monitoring services"
 systemctl daemon-reload
-systemctl enable --now prometheus.service
-systemctl enable --now prometheus-node-exporter.service
-systemctl enable --now grafana-server.service
-systemctl enable --now loki.service
-systemctl enable --now alloy.service
-systemctl enable --now konzerte_bot_exporter.service
-systemctl enable --now konzerte_bot-heartbeat.timer
+
+# Enable everything so it starts on boot.
+systemctl enable prometheus.service prometheus-node-exporter.service grafana-server.service \
+    loki.service alloy.service konzerte_bot_exporter.service konzerte_bot-heartbeat.timer
+
+# ``apt-get install`` already started these daemons with their default configs;
+# restart them so they pick up the config files written above. Grafana in
+# particular only reads its provisioning files at startup.
+systemctl restart prometheus.service prometheus-node-exporter.service grafana-server.service \
+    loki.service alloy.service konzerte_bot_exporter.service
+
+systemctl start konzerte_bot-heartbeat.timer
 
 say "Monitoring stack installed"
 cat <<'MSG'
