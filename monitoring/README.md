@@ -85,10 +85,10 @@ and the `konzerte_bot_job_*` metrics — no log parsing needed.
 | `konzerte_bot_events_by_source{source=...}` | Events per venue |
 | `konzerte_bot_bands` / `_genres` / `_interests` / `_observed` | Data volumes |
 | `konzerte_bot_db_size_bytes` | SQLite file size |
-| `konzerte_bot_job_runs_total{job,status}` | Job runs by outcome |
-| `konzerte_bot_job_last_run_timestamp_seconds{job}` | Last run start time |
-| `konzerte_bot_job_last_duration_seconds{job}` | Last run duration |
-| `konzerte_bot_job_last_success{job}` | 1/0 success flag |
+| `konzerte_bot_job_runs_total{job_name,status}` | Job runs by outcome |
+| `konzerte_bot_job_last_run_timestamp_seconds{job_name}` | Last run start time |
+| `konzerte_bot_job_last_duration_seconds{job_name}` | Last run duration |
+| `konzerte_bot_job_last_success{job_name}` | 1/0 success flag |
 
 ### From node_exporter
 

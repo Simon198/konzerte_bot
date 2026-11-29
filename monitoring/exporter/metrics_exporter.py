@@ -185,7 +185,7 @@ def collect(session) -> list[Sample]:
                     "konzerte_bot_job_runs_total",
                     "Job runs grouped by outcome.",
                     total,
-                    labels={"job": job, "status": status},
+                    labels={"job_name": job, "status": status},
                     kind="counter",
                 )
             )
@@ -204,7 +204,7 @@ def collect(session) -> list[Sample]:
                     "konzerte_bot_job_last_run_timestamp_seconds",
                     "Start time of the most recent job run (Unix seconds).",
                     last.started_at.timestamp(),
-                    labels={"job": job},
+                    labels={"job_name": job},
                 )
             )
             samples.append(
@@ -212,7 +212,7 @@ def collect(session) -> list[Sample]:
                     "konzerte_bot_job_last_duration_seconds",
                     "Duration of the most recent job run in seconds.",
                     last.duration_seconds or 0,
-                    labels={"job": job},
+                    labels={"job_name": job},
                 )
             )
             samples.append(
@@ -220,7 +220,7 @@ def collect(session) -> list[Sample]:
                     "konzerte_bot_job_last_success",
                     "Whether the most recent job run succeeded (1) or failed (0).",
                     last.status == "success",
-                    labels={"job": job},
+                    labels={"job_name": job},
                 )
             )
     except Exception:  # pragma: no cover - missing table / driver-specific error

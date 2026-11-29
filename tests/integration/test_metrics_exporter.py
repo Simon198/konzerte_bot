@@ -53,6 +53,6 @@ class TestCollect:
 
         text = metrics_exporter.render(metrics_exporter.collect(session))
 
-        assert 'konzerte_bot_job_runs_total{job="scrape",status="success"} 1\n' in text
-        assert 'konzerte_bot_job_last_success{job="scrape"} 1\n' in text
-        assert 'konzerte_bot_job_last_duration_seconds{job="scrape"} 60.0\n' in text
+        assert 'konzerte_bot_job_runs_total{job_name="scrape",status="success"} 1\n' in text
+        assert 'konzerte_bot_job_last_success{job_name="scrape"} 1\n' in text
+        assert 'konzerte_bot_job_last_duration_seconds{job_name="scrape"} 60.0\n' in text

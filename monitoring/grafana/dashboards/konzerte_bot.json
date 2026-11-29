@@ -215,7 +215,7 @@
         "textMode": "auto"
       },
       "targets": [
-        { "expr": "konzerte_bot_job_last_success{job=\"scrape\"}", "instant": true, "refId": "A" }
+        { "expr": "konzerte_bot_job_last_success{job_name=\"scrape\"}", "instant": true, "refId": "A" }
       ]
     },
     {
@@ -250,7 +250,7 @@
         "textMode": "auto"
       },
       "targets": [
-        { "expr": "konzerte_bot_job_last_success{job=\"reminder\"}", "instant": true, "refId": "A" }
+        { "expr": "konzerte_bot_job_last_success{job_name=\"reminder\"}", "instant": true, "refId": "A" }
       ]
     },
     {
@@ -283,7 +283,7 @@
         "tooltip": { "mode": "single" }
       },
       "targets": [
-        { "expr": "konzerte_bot_job_last_duration_seconds", "refId": "A", "legendFormat": "{{job}}" }
+        { "expr": "konzerte_bot_job_last_duration_seconds", "refId": "A", "legendFormat": "{{job_name}}" }
       ]
     },
     {
