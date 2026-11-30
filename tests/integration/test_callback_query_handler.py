@@ -173,7 +173,9 @@ class TestBroadcast:
             make_callback_query(f"{CallbackData.BROADCAST.value};{event.id}")
         )
 
-        broadcast.assert_called_once_with(event, exclude_user_id=admin.id)
+        broadcast.assert_called_once_with(
+            event, exclude_user_id=admin.id, broadcaster_name="@alice"
+        )
         fake_bot.send_message.assert_called_once()
         assert "gesendet" in fake_bot.send_message.call_args.kwargs["text"]
 

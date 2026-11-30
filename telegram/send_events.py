@@ -253,14 +253,17 @@ def send_events_to_user(user: User, limit: int = 1):  # pragma: no cover - DB + 
 
 
 def broadcast_event_to_users(
-    event: Event, exclude_user_id: int | None = None
+    event: Event,
+    exclude_user_id: int | None = None,
+    broadcaster_name: str | None = None,
 ):  # pragma: no cover - DB + Telegram I/O
     """Send ``event`` to every user a broadcast targets.
 
     A broadcast reaches users who are not interested in the event, have not yet
     been sent the event, and have not unsubscribed from the event's source or any
     of its band's genres. ``exclude_user_id`` (the admin triggering the
-    broadcast) is skipped as well, defensively.
+    broadcast) is skipped as well, defensively. ``broadcaster_name`` is appended
+    to the message so recipients see who started the broadcast.
     """
     band_genre_ids = select(band_genres.c.genre_id).where(
         band_genres.c.band_id == event.band_id
@@ -299,9 +302,13 @@ def broadcast_event_to_users(
     for user in users:
         markup = _event_markup(event)
 
+        text = event.get_message_text()
+        if broadcaster_name:
+            text += f"\n\nEmpfohlen von {broadcaster_name}"
+
         _send_band_sticker(event, user.chat_id)
         message = telegram_bot.send_message(
-            chat_id=user.chat_id, text=event.get_message_text(), reply_markup=markup
+            chat_id=user.chat_id, text=text, reply_markup=markup
         )
 
         # ``Observed`` has a composite primary key; skip the insert if the event

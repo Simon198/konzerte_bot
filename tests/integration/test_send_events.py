@@ -266,3 +266,37 @@ class TestBroadcastEventToUsers:
 
         fake_bot.send_message.assert_called_once()
         assert fake_bot.send_message.call_args.kwargs["chat_id"] == eligible.chat_id
+
+    def test_includes_broadcaster_name(self, wire, fake_bot):
+        wire(send_events)
+        event = Event(
+            dto_id="1", source=Source.BATSCHKAPP, band=Band(name="Band A"), city="F",
+            location="L", event_date=date(2026, 6, 1),
+        )
+        admin = User(id=1, chat_id=100, is_admin=True)
+        eligible = User(id=2, chat_id=200)
+        send_events.session.add_all([event, admin, eligible])
+        send_events.session.commit()
+
+        send_events.broadcast_event_to_users(
+            event, exclude_user_id=admin.id, broadcaster_name="@alice"
+        )
+
+        fake_bot.send_message.assert_called_once()
+        text = fake_bot.send_message.call_args.kwargs["text"]
+        assert text.endswith("\n\nEmpfohlen von @alice")
+
+    def test_omits_broadcaster_name_when_absent(self, wire, fake_bot):
+        wire(send_events)
+        event = Event(
+            dto_id="1", source=Source.BATSCHKAPP, band=Band(name="Band A"), city="F",
+            location="L", event_date=date(2026, 6, 1),
+        )
+        eligible = User(id=2, chat_id=200)
+        send_events.session.add_all([event, eligible])
+        send_events.session.commit()
+
+        send_events.broadcast_event_to_users(event)
+
+        fake_bot.send_message.assert_called_once()
+        assert "Empfohlen von" not in fake_bot.send_message.call_args.kwargs["text"]

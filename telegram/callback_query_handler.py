@@ -129,6 +129,7 @@ def _handle_broadcast_callback(
     user_id: int,
     chat_id: int,
     message_id: int,
+    display_name: str,
 ) -> None:  # pragma: no cover - DB + Telegram I/O
     """Handle a "Broadcast" callback from an admin."""
     if user is None or not user.is_admin:
@@ -146,7 +147,9 @@ def _handle_broadcast_callback(
         _clear_callback_markup(chat_id, message_id)
         return
 
-    broadcast_event_to_users(event, exclude_user_id=user.id)
+    broadcast_event_to_users(
+        event, exclude_user_id=user.id, broadcaster_name=display_name
+    )
     telegram_bot.send_message(
         chat_id=chat_id,
         text=f"Das Konzert {event.band_name} wurde an alle berechtigten Nutzer gesendet.",
@@ -206,6 +209,7 @@ def handle_callback_query(callback_query: CallbackQuery):  # pragma: no cover - 
                 user_id=user_id,
                 chat_id=chat_id,
                 message_id=message_id,
+                display_name=display_name,
             )
             return
         elif callback_action == CallbackData.CONSENT.value:
