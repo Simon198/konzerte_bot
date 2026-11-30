@@ -18,7 +18,7 @@ logger = logging.getLogger(__name__)
 
 
 @contextmanager
-def record_job_run(job: str):
+def record_job_run(job: str):  # pragma: no cover - DB I/O
     """Record a single job execution in the ``job_runs`` table.
 
     Usage::

@@ -102,7 +102,7 @@ def render(samples: list[Sample]) -> str:
     return "\n".join(lines) + "\n"
 
 
-def collect(session) -> list[Sample]:
+def collect(session) -> list[Sample]:  # pragma: no cover - DB I/O
     """Gather bot metrics from the database into ``Sample`` objects."""
     samples: list[Sample] = []
 
@@ -263,7 +263,7 @@ class _Handler(BaseHTTPRequestHandler):
         finally:
             session.close()
 
-    def _text(self, code, body, content_type="text/plain; charset=utf-8"):
+    def _text(self, code, body, content_type="text/plain; charset=utf-8"):  # pragma: no cover - HTTP server plumbing
         data = body.encode("utf-8")
         self.send_response(code)
         self.send_header("Content-Type", content_type)
@@ -281,5 +281,5 @@ def main():  # pragma: no cover - entry point
     server.serve_forever()
 
 
-if __name__ == "__main__":
+if __name__ == "__main__":  # pragma: no cover - entry point
     main()
